@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meat Shop Cloud System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { --p: #27ae60; --s: #3498db; --d: #e74c3c; }
+        body { font-family: 'Arial', sans-serif; background: #f4f7f6; padding: 15px; text-align: center; }
+        .container { max-width: 400px; margin: auto; background: white; padding: 20px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; color: white; }
+        .p-card { border: 1px solid #eee; padding: 15px; border-radius: 15px; margin-top: 10px; text-align: left; position: relative; }
+        #invoice { padding: 20px; border: 1px solid #333; width: 250px; margin: 20px auto; display: none; background: white; }
+        .loading { color: orange; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🥩 ລະບົບຂາຍຊີ້ນ (Cloud)</h2>
+    <div id="loader" class="loading">ກຳລັງໂຫຼດຂໍ້ມູນ...</div>
+
+    <div style="background:#f9f9f9; padding:15px; border-radius:15px;">
+        <input type="text" id="name" placeholder="ຊື່ສິນຄ້າ">
+        <input type="number" id="price" placeholder="ລາຄາ">
+        <input type="number" id="stock" placeholder="ຈຳນວນສະຕັອກ">
+        <button class="btn" style="background:var(--s)" onclick="saveToCloud()">💾 ບັນທຶກລົງ Google Sheets</button>
+    </div>
+
+    <div id="list"></div>
+
+    <div id="invoice">
+        <h4>--- ບິນຮັບເງິນ ---</h4>
+        <p id="out-n"></p><p id="out-p"></p>
+        <p id="out-d" style="font-size:10px;"></p>
+        <h4>---------------</h4>
+    </div>
+    <div id="actions" style="display:none; display:flex; gap:5px;">
+        <button class="btn" style="background:var(--s)" onclick="exportBill('down')">📥 ບັນທຶກ</button>
+        <button class="btn" style="background:var(--p)" onclick="exportBill('copy')">📋 ກັອບປີ້</button>
+    </div>
+</div>
+
+<script>
+    // ສຳຄັນ: ວາງ URL ຂອງເຈົ້າໃສ່ບ່ອນນີ້
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxVWtxRt3Wk8-vKJsgs_YzbY1IvVipIVPPRm1qaeqpddpxPXN-2KKhUHvEUjKV46biscg/exec"; 
+    let products = [];
+
+    async function loadData() {
+        document.getElementById('loader').style.display = 'block';
+        const res = await fetch(SCRIPT_URL);
+        products = await res.json();
+        render();
+        document.getElementById('loader').style.display = 'none';
+    }
+
+    async function saveToCloud() {
+        const data = {
+            action: "add",
+            id: Date.now(),
+            name: document.getElementById('name').value,
+            price: document.getElementById('price').value,
+            stock: document.getElementById('stock').value
+        };
+        await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(data) });
+        location.reload();
+    }
+
+    async function sellItem(id) {
+        const p = products.find(x => x.id == id);
+        if (p.stock > 0) {
+            p.stock--;
+            await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({action: "update", id, stock: p.stock}) });
+            render();
+            showInvoice(p);
+        }
+    }
+
+    function render() {
+        const div = document.getElementById('list');
+        div.innerHTML = products.map(p => `
+            <div class="p-card">
+                <b>${p.name}</b> <br> ລາຄາ: ${p.price.toLocaleString()} <br> ສະຕັອກ: ${p.stock}
+                <button class="btn" style="background:var(--p)" onclick="sellItem(${p.id})">🛒 ຂາຍ</button>
+            </div>
+        `).join('');
+    }
+
+    function showInvoice(p) {
+        document.getElementById('invoice').style.display = 'block';
+        document.getElementById('actions').style.display = 'flex';
+        document.getElementById('out-n').innerText = "ສິນຄ້າ: " + p.name;
+        document.getElementById('out-p').innerText = "ລາຄາ: " + p.price.toLocaleString() + " ກີບ";
+        document.getElementById('out-d').innerText = new Date().toLocaleString();
+    }
+
+    async function exportBill(type) {
+        const canvas = await html2canvas(document.getElementById('invoice'));
+        if(type === 'down') {
+            const a = document.createElement('a'); a.download = 'bill.png'; a.href = canvas.toDataURL(); a.click();
+        } else {
+            canvas.toBlob(b => navigator.clipboard.write([new ClipboardItem({"image/png": b})]));
+            alert("ກັອບປີ້ແລ້ວ! ວາງໃນ WhatsApp ເລີຍ");
+        }
+    }
+
+    window.onload = loadData;
+</script>
+</body>
+</html>
